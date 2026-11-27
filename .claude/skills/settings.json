@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python scripts/gen_map.py --hook",
+            "timeout": 30,
+            "statusMessage": "更新專案地圖…"
+          }
+        ]
+      }
+    ]
+  }
+}

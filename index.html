@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>台灣十六張麻將｜單機版</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- ===== 頂部資訊列：標題、籌碼、圈風局數、剩餘牌數、音效 ===== -->
+  <header class="topbar">
+    <h1><span class="logo">麻</span>台灣十六張麻將</h1>
+    <div class="chips">
+      <div class="chip chip-money">
+        <span>我的籌碼</span>
+        <b id="money">$0</b>
+        <button id="btnTopUp" class="btn-plus" type="button" title="補錢 10,000 元" aria-label="補錢">＋</button>
+      </div>
+      <div class="chip"><span id="roundInfo">東風圈 東局</span></div>
+      <div class="chip"><span id="dealerInfo">莊家</span></div>
+      <div class="chip"><span>剩餘</span><b id="wallLeft">0</b><span>張</span></div>
+      <button id="btnMute" class="chip chip-btn" type="button">音效：開</button>
+    </div>
+  </header>
+
+  <!-- ===== 牌局訊息 ===== -->
+  <div class="msgbar" id="hubMsg">準備中…</div>
+
+  <!-- ===== 3D 牌桌（three.js 畫在 canvas 上），上面疊著玩家名牌與按鈕 ===== -->
+  <main class="stage" id="stage">
+    <canvas id="gl"></canvas>
+
+    <!-- 三位電腦的名牌 -->
+    <div class="tag tag-left" id="tag3"></div>
+    <div class="tag tag-top" id="tag2"></div>
+    <div class="tag tag-right" id="tag1"></div>
+
+    <!-- 喊牌的浮動文字 -->
+    <div class="callout call-me" id="call0"></div>
+    <div class="callout call-right" id="call1"></div>
+    <div class="callout call-top" id="call2"></div>
+    <div class="callout call-left" id="call3"></div>
+
+    <!-- 我的名牌與動作按鈕（在手牌正上方） -->
+    <div class="mybar" id="mybar">
+      <div class="tag" id="tag0"></div>
+      <div class="actions" id="actions"></div>
+    </div>
+
+    <div class="nogl" id="nogl" hidden>你的瀏覽器無法顯示 3D 畫面，請改用新版的 Chrome 或 Edge 開啟。</div>
+  </main>
+
+  <!-- ===== 底部控制列 ===== -->
+  <footer class="controls">
+    <button id="btnNext" class="btn btn-main" type="button">下一局</button>
+    <button id="btnRules" class="btn" type="button">規則與台數表</button>
+    <button id="btnReset" class="btn btn-danger" type="button">重置全部紀錄</button>
+    <div class="stats" id="stats"></div>
+  </footer>
+
+  <!-- ===== 結算彈窗 ===== -->
+  <div class="modal" id="resultModal" hidden>
+    <div class="modal-box">
+      <div id="resultContent"></div>
+      <div class="modal-btns">
+        <button id="btnResultNext" class="btn btn-main" type="button">下一局</button>
+        <button id="btnResultClose" class="btn" type="button">先看牌桌</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 規則說明彈窗 ===== -->
+  <div class="modal" id="rulesModal" hidden>
+    <div class="modal-box">
+      <h2>怎麼玩</h2>
+      <ul class="rules-list">
+        <li><b>打牌</b>：輪到你時，點一張手牌會浮起來，<b>再點一次</b>就打出去。</li>
+        <li><b>牌桌</b>：你坐在畫面下方，中間是四家打出的牌，靠近每個人的那排是吃碰槓與花牌。</li>
+        <li><b>吃／碰／槓／胡</b>：可以做的時候，手牌上方會出現按鈕；不想要就按「過」。</li>
+        <li><b>吃</b>只能吃上家（左邊）打的牌；<b>碰、槓、胡</b>可以拿任何一家的牌。</li>
+        <li><b>花牌</b>（春夏秋冬梅蘭竹菊）摸到會自動補花。</li>
+        <li><b>胡牌</b>：湊齊「五組牌（順子或刻子）＋一對眼睛」就能胡。</li>
+        <li>牌牆剩下 16 張時還沒人胡，就是<b>流局</b>，莊家連莊。</li>
+        <li>中途重新整理網頁，這一局會重新發牌；籌碼與局數會保留。</li>
+      </ul>
+
+      <h2>怎麼算錢</h2>
+      <p class="rules-p">每位付錢的人要付：<b>底 100 元 ＋ 台數 × 20 元</b>。<br>
+        放槍：只有放槍的人付。自摸：其他三家都要付。<br>
+        胡牌者是莊家，或付錢的人是莊家時，另外加「莊家 1 台」與「連 N 拉 N（2×N 台）」。</p>
+
+      <h2>台數表</h2>
+      <table class="tai-table">
+        <tr><th>牌型</th><th>台數</th><th>說明</th></tr>
+        <tr><td>莊家</td><td>1</td><td>胡牌者或付錢者是莊家</td></tr>
+        <tr><td>連 N 拉 N</td><td>2×N</td><td>莊家連莊 N 次</td></tr>
+        <tr><td>門清</td><td>1</td><td>沒有吃、碰、明槓，胡別人的牌</td></tr>
+        <tr><td>自摸</td><td>1</td><td>自己摸到胡的牌</td></tr>
+        <tr><td>門清自摸</td><td>3</td><td>門清又自摸（取代上面兩項）</td></tr>
+        <tr><td>圈風／門風</td><td>各 1</td><td>有圈風或自己座位風的刻子</td></tr>
+        <tr><td>三元牌</td><td>各 1</td><td>中、發、白的刻子</td></tr>
+        <tr><td>正花</td><td>各 1</td><td>花牌號碼和自己座位相同（東1 南2 西3 北4）</td></tr>
+        <tr><td>花槓</td><td>2</td><td>集滿春夏秋冬，或梅蘭竹菊</td></tr>
+        <tr><td>獨聽</td><td>1</td><td>只聽一種牌（邊張、中洞、單吊）</td></tr>
+        <tr><td>搶槓／槓上開花</td><td>各 1</td><td>搶別人加槓的牌／槓後補牌自摸</td></tr>
+        <tr><td>海底撈月／河底撈魚</td><td>各 1</td><td>最後一張牌自摸／胡最後一張打出的牌</td></tr>
+        <tr><td>平胡</td><td>2</td><td>全是順子、沒字沒花、聽兩種以上、非自摸</td></tr>
+        <tr><td>全求人</td><td>2</td><td>五組都是吃碰槓來的，單吊胡別人的牌</td></tr>
+        <tr><td>三暗刻</td><td>2</td><td>三組自己摸到的刻子</td></tr>
+        <tr><td>碰碰胡</td><td>4</td><td>五組都是刻子</td></tr>
+        <tr><td>混一色</td><td>4</td><td>只有一種花色加字牌</td></tr>
+        <tr><td>小三元</td><td>4</td><td>中發白兩組刻子＋一對</td></tr>
+        <tr><td>四暗刻</td><td>5</td><td>四組暗刻</td></tr>
+        <tr><td>清一色</td><td>8</td><td>全部同一種花色</td></tr>
+        <tr><td>大三元</td><td>8</td><td>中發白三組刻子</td></tr>
+        <tr><td>小四喜</td><td>8</td><td>東南西北三組刻子＋一對</td></tr>
+        <tr><td>五暗刻</td><td>8</td><td>五組暗刻</td></tr>
+        <tr><td>八仙過海</td><td>8</td><td>集滿八張花牌，直接胡</td></tr>
+        <tr><td>大四喜</td><td>16</td><td>東南西北四組刻子</td></tr>
+        <tr><td>字一色</td><td>16</td><td>全部都是字牌</td></tr>
+        <tr><td>地胡</td><td>16</td><td>閒家第一次摸牌就自摸</td></tr>
+        <tr><td>天胡</td><td>24</td><td>莊家一發完牌就胡</td></tr>
+      </table>
+      <div class="modal-btns">
+        <button id="btnRulesClose" class="btn btn-main" type="button">我知道了</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- three.js：用 npm 安裝後打包成單一檔案（npm run build:three），不需要網路 -->
+  <script src="vendor/three.global.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
