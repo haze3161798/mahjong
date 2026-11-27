@@ -230,6 +230,9 @@ button { font-family: inherit; }
   font-size: .9rem;
 }
 .hint b { color: var(--cyan); }
+/* 提示裡的牌（對方打出的那張） */
+.hint:has(.tile) { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; color: var(--text); }
+.hint .tile { --w: 36px; box-shadow: 0 0 0 2px var(--pink), 0 0 12px var(--pink); }
 
 .act {
   display: inline-flex;

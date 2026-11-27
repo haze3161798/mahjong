@@ -866,15 +866,20 @@ function humanTurn(o) {
 // 別人打牌：玩家可以胡、槓、碰、吃，或過
 function humanClaim(o, tile, from) {
   const buttons = [];
-  if (o.hu) buttons.push({ label: o.rob ? '胡（搶槓）' : '胡', cls: 'act-hu', value: { type: 'hu' } });
-  if (o.kong) buttons.push({ label: '槓', cls: '', value: { type: 'kong' } });
-  if (o.pong) buttons.push({ label: '碰', cls: '', value: { type: 'pong' } });
+  const pic = tileHtml(tile); // 對方打出的那張牌（圖）
+  if (o.hu) buttons.push({ label: (o.rob ? '胡（搶槓）' : '胡 ') + pic, cls: 'act-hu', value: { type: 'hu' } });
+  if (o.kong) buttons.push({ label: '槓 ' + pic.repeat(4), cls: '', value: { type: 'kong' } });
+  if (o.pong) buttons.push({ label: '碰 ' + pic.repeat(3), cls: '', value: { type: 'pong' } });
   o.chis.forEach(use => {
     const three = [tile, use[0], use[1]].sort((a, b) => a - b);
     buttons.push({ label: '吃 ' + three.map(t => tileHtml(t)).join(''), cls: '', value: { type: 'chi', use } });
   });
   buttons.push({ label: '過', cls: 'act-pass', value: { type: 'pass' } });
-  G.humanOpts = { mode: 'claim', buttons, hint: `${NAMES[from]} ${o.rob ? '加槓' : '打出'} <b>${tileName(tile)}</b>，要嗎？` };
+  // 提示放在按鈕前面，並把那張牌用圖顯示出來
+  G.humanOpts = {
+    mode: 'claim', buttons, hintFirst: true,
+    hint: `${NAMES[from]} ${o.rob ? '加槓' : '打出'} ${pic} <b>${tileName(tile)}</b>，要嗎？`
+  };
   setMsg(`${NAMES[from]} ${o.rob ? '加槓' : '打出'} ${tileName(tile)}，等你決定`);
   render();
   sfx.tick();
@@ -1554,9 +1559,10 @@ function render() {
   // 動作按鈕
   const o = G.humanOpts;
   if (o) {
-    $('actions').innerHTML = o.buttons.map((b, k) =>
-      `<button type="button" class="act ${b.cls}" data-k="${k}">${b.label}</button>`).join('') +
-      `<span class="hint">${o.hint}</span>`;
+    const btns = o.buttons.map((b, k) =>
+      `<button type="button" class="act ${b.cls}" data-k="${k}">${b.label}</button>`).join('');
+    const hint = `<span class="hint">${o.hint}</span>`;
+    $('actions').innerHTML = o.hintFirst ? hint + btns : btns + hint;
   } else {
     $('actions').innerHTML = over ? '<span class="hint">這局結束了，按下方「下一局」繼續。</span>' : '';
   }
