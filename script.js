@@ -40,6 +40,7 @@ function defaultSave() {
     streak: 0,                             // 連莊次數
     next: null,                            // 下一局要套用的莊家／局數
     muted: false,
+    voice: true,                           // 語音播報開關
     stats: { hands: 0, wins: 0, topUps: 0 }
   };
 }
@@ -97,6 +98,33 @@ const sfx = {
   draw: () => { beep(330, 0.2, 'sine', 0.06); beep(330, 0.3, 'sine', 0.06, 0.25); },
   coin: () => { beep(988, 0.08, 'square', 0.05); beep(1319, 0.25, 'square', 0.05, 0.08); }
 };
+
+/* ===== 語音播報（瀏覽器內建的 Web Speech API，不需要網路或音檔） ===== */
+const canSpeak = 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
+let zhVoice = null;
+function pickVoice() {
+  if (!canSpeak) return;
+  const vs = speechSynthesis.getVoices();
+  // 優先找台灣中文的聲音，沒有的話退而求其次用其他中文聲音
+  zhVoice = vs.find(v => /zh[-_]TW/i.test(v.lang)) || vs.find(v => /^zh/i.test(v.lang)) || null;
+}
+if (canSpeak) {
+  pickVoice();
+  speechSynthesis.addEventListener('voiceschanged', pickVoice);
+}
+
+// 唸出一段文字。新的一句會打斷上一句，才不會越積越多、跟不上牌局
+function speak(text) {
+  if (!canSpeak || !S.voice) return;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'zh-TW';
+    if (zhVoice) u.voice = zhVoice;
+    u.rate = 1.25;
+    speechSynthesis.speak(u);
+  } catch (e) { /* 無法播報就略過，遊戲照常進行 */ }
+}
 
 /* =========================================================
    麻將牌的畫法（SVG）
@@ -536,6 +564,7 @@ async function announce(seat, text) {
   void el.offsetWidth; // 讓動畫可以重新播放
   el.classList.add('show');
   sfx.call();
+  speak(text);
   render();
   await sleep(CFG.callDelay);
 }
@@ -742,6 +771,7 @@ async function runHand() {
     G.drawn = null;
     afterKong = false;
     sfx.discard();
+    speak(tileName(tile)); // 語音播報打出的牌
     setMsg(`${NAMES[cur]} 打出 ${tileName(tile)}`);
     render();
 
@@ -1036,6 +1066,7 @@ function finishWin(w) {
 
   endHand({ type: 'win', w, sc, pays, delta, streak });
   $('call' + w.winner).textContent = w.selfDraw ? '自摸！' : '胡！';
+  speak(`${NAMES[w.winner]}${w.selfDraw ? '自摸' : '胡牌'}`);
   $('call' + w.winner).classList.remove('show');
   void $('call' + w.winner).offsetWidth;
   $('call' + w.winner).classList.add('show');
@@ -1048,6 +1079,7 @@ function finishDraw() {
   S.stats.hands++;
   S.next = { dealer: S.dealer, handNo: S.handNo, roundWind: S.roundWind, streak: S.streak + 1 };
   endHand({ type: 'draw' });
+  speak('流局');
   sfx.draw();
 }
 
@@ -1544,6 +1576,7 @@ function render() {
   $('dealerInfo').textContent = `莊家：${NAMES[S.dealer]}${S.streak ? `（連${S.streak}）` : ''}`;
   $('wallLeft').textContent = Math.max(0, G.wall.length - CFG.deadWall);
   $('btnMute').textContent = S.muted ? '音效：關' : '音效：開';
+  $('btnVoice').textContent = !canSpeak ? '語音：不支援' : S.voice ? '語音：開' : '語音：關';
   $('hubMsg').textContent = G.msg;
   $('btnNext').textContent = over ? '下一局' : '重新發牌';
   $('stats').textContent = `已打 ${S.stats.hands} 局｜胡牌 ${S.stats.wins} 次｜補錢 ${S.stats.topUps} 次`;
@@ -1601,6 +1634,16 @@ $('btnMute').addEventListener('click', () => {
   save();
   render();
   sfx.tick();
+});
+
+// 語音播報開關
+$('btnVoice').addEventListener('click', () => {
+  if (!canSpeak) { alert('這個瀏覽器不支援語音播報，請改用新版 Chrome 或 Edge。'); return; }
+  S.voice = !S.voice;
+  save();
+  render();
+  if (S.voice) speak('語音播報已開啟');
+  else speechSynthesis.cancel();
 });
 
 // 下一局／重新發牌
